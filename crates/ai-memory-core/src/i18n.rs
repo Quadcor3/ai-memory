@@ -68,6 +68,9 @@ pub enum Language {
     /// Argentine Spanish, also served to every other Spanish locale.
     #[serde(rename = "es-AR")]
     SpanishArgentina,
+    /// Turkish.
+    #[serde(rename = "tr")]
+    Turkish,
 }
 
 impl Language {
@@ -76,6 +79,7 @@ impl Language {
         Self::English,
         Self::PortugueseBrazil,
         Self::SpanishArgentina,
+        Self::Turkish,
     ];
 
     /// Canonical HTML/HTTP language tag.
@@ -84,6 +88,7 @@ impl Language {
             Self::English => "en",
             Self::PortugueseBrazil => "pt-BR",
             Self::SpanishArgentina => "es-AR",
+            Self::Turkish => "tr",
         }
     }
 
@@ -150,7 +155,8 @@ impl FromStr for Language {
             tag if tag == "en" || tag.starts_with("en-") => Ok(Self::English),
             tag if tag == "pt" || tag.starts_with("pt-") => Ok(Self::PortugueseBrazil),
             tag if tag == "es" || tag.starts_with("es-") => Ok(Self::SpanishArgentina),
-            _ => Err("supported languages: en, pt-BR, es-AR"),
+            tag if tag == "tr" || tag.starts_with("tr-") => Ok(Self::Turkish),
+            _ => Err("supported languages: en, pt-BR, es-AR, tr"),
         }
     }
 }
@@ -545,6 +551,7 @@ fn bundle(language: Language) -> FluentBundle<FluentResource> {
         Language::SpanishArgentina => {
             unic_langid::LanguageIdentifier::from_str("es-AR").unwrap_or_default()
         }
+        Language::Turkish => unic_langid::LanguageIdentifier::from_str("tr").unwrap_or_default(),
     };
     let mut bundle = FluentBundle::new_concurrent(vec![tag]);
     // Paths, flags and identifiers must remain copyable in terminal output.
@@ -648,6 +655,13 @@ fn sources(language: Language) -> [&'static str; 5] {
             include_str!("../locales/es-AR/cli-help.ftl"),
             include_str!("../locales/es-AR/diagnostics.ftl"),
         ],
+        Language::Turkish => [
+            include_str!("../locales/tr/common.ftl"),
+            include_str!("../locales/tr/web.ftl"),
+            include_str!("../locales/tr/cli.ftl"),
+            include_str!("../locales/tr/cli-help.ftl"),
+            include_str!("../locales/tr/diagnostics.ftl"),
+        ],
     }
 }
 
@@ -738,6 +752,22 @@ mod tests {
     }
 
     #[test]
+    fn turkish_plural_forms_and_diagnostics() {
+        let tr = Localizer::new(Language::Turkish);
+        assert_eq!(tr.count("web-count-session", 1), "oturum");
+        assert_eq!(tr.count("web-count-session", 5), "oturum");
+        assert_eq!(tr.age(60), "1 dakika önce");
+        assert_eq!(tr.age(120), "2 dakika önce");
+        assert_eq!(tr.age(-10), "az önce");
+        assert_eq!(tr.text("web-memory-dashboard"), "Hafıza paneli");
+        assert_eq!(tr.diagnostic("reading /tmp/a b"), "/tmp/a b okunuyor");
+        assert_eq!(
+            tr.native_error("invalid credentials"),
+            "geçersiz kimlik bilgileri"
+        );
+    }
+
+    #[test]
     fn language_aliases_and_posix_locale_spellings() {
         for value in ["pt-BR", "pt_BR.UTF-8", "pt", "PT-br", "pt_BR@variant"] {
             assert_eq!(value.parse(), Ok(Language::PortugueseBrazil));
@@ -766,7 +796,19 @@ mod tests {
             assert_eq!(value.parse(), Ok(Language::SpanishArgentina), "{value}");
         }
         assert_eq!("pt-PT".parse(), Ok(Language::PortugueseBrazil));
-        for value in ["fr", "est", "eo", "eng", "pten", "english"] {
+        for value in [
+            "tr",
+            "tr-TR",
+            "tr_TR.UTF-8",
+            "TR-tr",
+            "tr-CY",
+            "tr_TR@variant",
+        ] {
+            assert_eq!(value.parse(), Ok(Language::Turkish), "{value}");
+        }
+        for value in [
+            "fr", "est", "eo", "eng", "pten", "english", "tur", "trk", "turkish",
+        ] {
             assert!(value.parse::<Language>().is_err(), "{value}");
         }
     }
@@ -779,6 +821,8 @@ mod tests {
             ("es_ES.UTF-8", Language::SpanishArgentina),
             ("pt-br", Language::PortugueseBrazil),
             ("en-US", Language::English),
+            ("tr", Language::Turkish),
+            ("tr-TR", Language::Turkish),
         ] {
             let parsed: Language = serde_json::from_value(value.into()).unwrap();
             assert_eq!(parsed, expected, "{value}");
@@ -811,6 +855,8 @@ mod tests {
             ("es-MX,es;q=0.9,en;q=0.8", Language::SpanishArgentina),
             ("es-419;q=0.9,pt-BR;q=0.8", Language::SpanishArgentina),
             ("es;q=0.4,pt-BR;q=0.6", Language::PortugueseBrazil),
+            ("tr-TR, en;q=0.8", Language::Turkish),
+            ("en;q=0.9, tr;q=1", Language::Turkish),
             ("", Language::English),
         ] {
             assert_eq!(Language::negotiate(header), expected, "{header}");

@@ -117,13 +117,13 @@ pub(crate) fn diagnostic(i18n: &Localizer, text: impl std::fmt::Display) -> Stri
 }
 
 /// Whether a confirmation answer means yes in any shipped interface language:
-/// `y`/`yes`, Portuguese `s`/`sim`, or Spanish `s`/`si`/`sí`, ignoring case and
-/// surrounding whitespace. One list keeps every prompt accepting the same words
-/// whatever language rendered it.
+/// `y`/`yes`, Portuguese `s`/`sim`, Spanish `s`/`si`/`sí`, or Turkish `e`/`evet`,
+/// ignoring case and surrounding whitespace. One list keeps every prompt
+/// accepting the same words whatever language rendered it.
 pub(crate) fn is_affirmative(answer: &str) -> bool {
     matches!(
         answer.trim().to_lowercase().as_str(),
-        "y" | "yes" | "s" | "sim" | "si" | "sí"
+        "y" | "yes" | "s" | "sim" | "si" | "sí" | "e" | "evet"
     )
 }
 
@@ -260,11 +260,13 @@ mod tests {
     fn is_affirmative_accepts_yes_in_every_shipped_language() {
         for yes in [
             "y", "Y", "yes", "YES\n", " Yes ", "s", "S", "sim", "SIM", "si", "Si", "sí", "Sí",
-            "SÍ\n",
+            "SÍ\n", "e", "E", "evet", "EVET\n",
         ] {
             assert!(is_affirmative(yes), "{yes:?}");
         }
-        for other in ["", "n", "no", "não", "nao", "sin", "yess", "1", "sí sí"] {
+        for other in [
+            "", "n", "no", "não", "nao", "h", "hayır", "hayir", "sin", "yess", "1", "sí sí",
+        ] {
             assert!(!is_affirmative(other), "{other:?}");
         }
     }
@@ -337,6 +339,27 @@ mod tests {
         assert!(help.contains("Uso:"), "{help}");
         assert!(help.contains("--language"));
         assert!(help.contains("Exibir ajuda"));
+        fn visit(command: &mut clap::Command) {
+            let help = command.render_long_help().to_string();
+            assert!(
+                !help.contains("cli-help-"),
+                "unresolved translation in {help}"
+            );
+            for sub in command.get_subcommands_mut() {
+                visit(sub);
+            }
+        }
+        visit(&mut command);
+    }
+
+    #[test]
+    fn turkish_help_contains_translated_descriptions_and_keeps_command_names() {
+        let i18n = Localizer::new(Language::Turkish);
+        let mut command = command(crate::cli::Cli::command(), "root", &i18n);
+        let help = command.render_long_help().to_string();
+        assert!(help.contains("Komutlar:"), "{help}");
+        assert!(help.contains("Kullanım:"), "{help}");
+        assert!(help.contains("--language"));
         fn visit(command: &mut clap::Command) {
             let help = command.render_long_help().to_string();
             assert!(

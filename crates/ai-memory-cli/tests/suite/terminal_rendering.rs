@@ -17,7 +17,7 @@ const ID: &str = "11111111-2222-4333-8444-555555555555";
 #[test]
 fn assistant_capture_help_and_rejection_include_antigravity_and_pi() {
     let temp = tempfile::tempdir().unwrap();
-    for language in ["en", "pt-BR", "es-AR"] {
+    for language in ["en", "pt-BR", "es-AR", "tr"] {
         let installer = || {
             let mut command = super::e2e_support::hermetic(BIN);
             command
