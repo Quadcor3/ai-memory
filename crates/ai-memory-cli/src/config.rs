@@ -2881,6 +2881,10 @@ pub struct FtsSettings {
     /// that happens to contain them (issue #953). Configuring this list does
     /// not retroactively fix anything by itself — an install has to opt in.
     pub stopwords: Option<Vec<String>>,
+    /// Expand Turkish dotless-i / dotted-i variants (`ı` ↔ `i`) in bare
+    /// natural-language FTS queries (`ai_memory_store::fts_query::prepare_fts5_query`).
+    /// Default: `false`. Env equivalent: `AI_MEMORY_SEARCH__FTS__TURKISH_FOLD`.
+    pub turkish_fold: bool,
 }
 
 impl FtsSettings {
@@ -2889,10 +2893,11 @@ impl FtsSettings {
     /// length bounds) — this method does not re-validate.
     #[must_use]
     pub fn stopwords(&self) -> ai_memory_store::FtsStopwords {
-        match &self.stopwords {
+        let base = match &self.stopwords {
             None => ai_memory_store::FtsStopwords::default(),
             Some(words) => ai_memory_store::FtsStopwords::new(words),
-        }
+        };
+        base.with_turkish_fold(self.turkish_fold)
     }
 
     /// Validate and normalize `stopwords` in place: trims each entry's ends
@@ -3212,6 +3217,12 @@ impl Config {
                 .ok()
                 .as_deref(),
         );
+        if let Some(raw) = runtime_env.var_os("AI_MEMORY_SEARCH__FTS__TURKISH_FOLD") {
+            config.search.fts.turkish_fold = raw
+                .to_str()
+                .and_then(|value| value.trim().parse().ok())
+                .context("AI_MEMORY_SEARCH__FTS__TURKISH_FOLD must be true or false")?;
+        }
         apply_hook_spool_max_attempts_env(&mut config, runtime_env.hook_spool_max_attempts());
         apply_antigravity_transcript_roots_env(
             &mut config,
@@ -6699,10 +6710,41 @@ mod tests {
     fn absent_search_fts_defaults_to_builtin_english_list() {
         let cfg = Config::default();
         assert_eq!(cfg.search.fts.stopwords, None);
+        assert!(!cfg.search.fts.turkish_fold);
         assert_eq!(
             cfg.search.fts.stopwords(),
             ai_memory_store::FtsStopwords::default()
         );
+    }
+
+    #[test]
+    fn search_fts_turkish_fold_parses_from_toml_and_env() {
+        let tmp = TempDir::new().unwrap();
+        let config_path = tmp.path().join("config.toml");
+        std::fs::write(&config_path, "[search.fts]\nturkish_fold = true\n").unwrap();
+        let cfg = Config::load(Some(&config_path), Some(tmp.path().to_path_buf())).unwrap();
+        assert!(cfg.search.fts.turkish_fold);
+        assert!(cfg.search.fts.stopwords().turkish_fold());
+
+        std::fs::write(&config_path, "").unwrap();
+        let env_cfg = Config::load_with_runtime_env(
+            Some(&config_path),
+            Some(tmp.path().to_path_buf()),
+            RuntimeEnv {
+                process_env: CapturedProcessEnv(
+                    [(
+                        std::ffi::OsString::from("AI_MEMORY_SEARCH__FTS__TURKISH_FOLD"),
+                        std::ffi::OsString::from("true"),
+                    )]
+                    .into_iter()
+                    .collect(),
+                ),
+                ..RuntimeEnv::default()
+            },
+        )
+        .unwrap();
+        assert!(env_cfg.search.fts.turkish_fold);
+        assert!(env_cfg.search.fts.stopwords().turkish_fold());
     }
 
     /// An explicit empty list parses to `Some(vec![])`, which resolves to
@@ -7299,6 +7341,7 @@ mod tests {
             search: SearchSettings {
                 fts: FtsSettings {
                     stopwords: Some(vec!["de".to_string()]),
+                    ..FtsSettings::default()
                 },
             },
             ..Config::default()
@@ -7343,6 +7386,7 @@ mod tests {
         assert!(FtsSettings::default().validate().is_ok());
         let mut empty = FtsSettings {
             stopwords: Some(Vec::new()),
+            ..FtsSettings::default()
         };
         assert!(empty.validate().is_ok());
     }
@@ -7353,6 +7397,7 @@ mod tests {
     fn fts_settings_validate_trims_entry_ends_without_rejecting() {
         let mut fts = FtsSettings {
             stopwords: Some(vec![" de".to_string(), "que ".to_string()]),
+            ..FtsSettings::default()
         };
         fts.validate().unwrap();
         assert_eq!(
@@ -7368,6 +7413,7 @@ mod tests {
     fn fts_settings_validate_rejects_internal_whitespace_entry() {
         let mut fts = FtsSettings {
             stopwords: Some(vec!["de la".to_string()]),
+            ..FtsSettings::default()
         };
         let err = fts.validate().unwrap_err();
         assert!(err.contains("internal whitespace"), "{err}");
@@ -7377,6 +7423,7 @@ mod tests {
     fn fts_settings_validate_rejects_blank_entry() {
         let mut fts = FtsSettings {
             stopwords: Some(vec!["  ".to_string()]),
+            ..FtsSettings::default()
         };
         let err = fts.validate().unwrap_err();
         assert!(err.contains("empty or whitespace-only"), "{err}");
@@ -7386,6 +7433,7 @@ mod tests {
     fn fts_settings_validate_rejects_oversized_entry() {
         let mut fts = FtsSettings {
             stopwords: Some(vec!["a".repeat(MAX_FTS_STOPWORD_LEN + 1)]),
+            ..FtsSettings::default()
         };
         let err = fts.validate().unwrap_err();
         assert!(err.contains("character limit"), "{err}");
@@ -7399,6 +7447,7 @@ mod tests {
                     .map(|i| format!("w{i}"))
                     .collect(),
             ),
+            ..FtsSettings::default()
         };
         let err = fts.validate().unwrap_err();
         assert!(err.contains("at most"), "{err}");
