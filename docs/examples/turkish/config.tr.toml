@@ -1,0 +1,71 @@
+# ai-memory Türkçe Optimizasyon Yapılandırma Şablonu (Gizli Anahtarsız)
+#
+# Kullanım:
+#   - Quadcor3/ai-memory (tr-optimizations) ile doğrudan çalışır.
+#   - Resmi akitaonrails/ai-memory (v3.8.1) kullanıyorsanız:
+#       1) `language = "en"` yapın
+#       2) `[search.fts]` altındaki `turkish_fold` satırını kaldırın
+#     veya otomatik için `apply-tr-preset.ps1 -StockUpstream` / `apply-tr-preset.sh --stock-upstream` kullanın.
+
+# Arayüz ve CLI dili ("tr", "en", "pt-BR" veya "es-AR").
+language = "tr"
+
+bind = "127.0.0.1:49374"
+allowed_hosts = ["localhost", "127.0.0.1", "::1"]
+log_level = "info"
+
+# --- Çok Dilli Gömme (Embedding) Modeli ----------------------------------
+# Varsayılan: Ollama üzerinden yerel bge-m3 (1024 boyut, sorgu ön-eki gerekmez).
+# Kurulum: `ollama pull bge-m3`
+embedding_provider = "openai-compat"
+embedding_base_url = "http://127.0.0.1:11434/v1"
+embedding_model    = "bge-m3"
+embedding_dim      = 1024
+
+# Alternatif (Ollama gerektirmeyen yerleşik yerel çok dilli model, 384 boyut):
+# embedding_provider = "local"
+# embedding_model    = "multilingual-e5-small"
+# embedding_dim      = 384
+
+# --- Konsolidasyon (Özetleme ve Bilgi Damıtma) ---------------------------
+[consolidation]
+# Türkçe eklemeli morfoloji nedeniyle token/karakter oranı İngilizceye göre daha
+# yoğundur; bağlam penceresi taşmasını önlemek için 0.65 güvenlik marjı önerilir.
+input_token_safety_margin = 0.65
+output_language = "Turkish"
+
+# --- Geri Çağırma (Retrieval) Sinyalleri ---------------------------------
+[retrieval]
+abstract_vectors = true
+query_intent = true
+observation_stream = true
+
+# --- Tam Metin Arama (FTS5) Türkçe İyileştirmeleri -----------------------
+[search.fts]
+# Noktasız ı <-> i/I sorgu zamanı katlama (Quadcor3/ai-memory tr-optimizations).
+turkish_fold = true
+
+# BM25 skorlamasını bozan yüksek frekanslı Türkçe + İngilizce işlev sözcükleri.
+# Hem Türkçe ekli/aksanlı hem ASCII yazımları içerir.
+stopwords = [
+    "ve", "veya", "ile", "için", "icin", "bir", "bu", "şu", "su", "o",
+    "da", "de", "ki", "mi", "mı", "mu", "mü", "ne", "ya", "ama",
+    "fakat", "ancak", "gibi", "daha", "çok", "cok", "en", "her", "hem",
+    "ise", "olarak", "olan", "kadar", "sonra", "önce", "once", "göre", "gore",
+    "karşı", "karsi", "var", "yok", "ben", "sen", "biz", "siz", "onlar",
+    "bana", "sana", "bunu", "şunu", "sunu", "böyle", "boyle", "şöyle", "soyle",
+    "nasıl", "nasil", "neden", "niçin", "nicin", "hangi", "kim", "nerede",
+    "tüm", "tum", "bütün", "butun", "diğer", "diger", "bazı", "bazi",
+    "şey", "sey", "artık", "artik", "bile", "sadece", "yalnız", "yalniz",
+    "üzere", "uzere", "dolayı", "dolayi", "rağmen", "ragmen",
+    "a", "an", "and", "are", "as", "at", "be", "been", "but", "by",
+    "can", "could", "did", "do", "does", "for", "from", "had", "has", "have",
+    "how", "i", "if", "in", "is", "it", "its", "me", "my", "of",
+    "on", "or", "our", "should", "so", "that", "the", "their", "them", "they",
+    "this", "to", "was", "we", "were", "what", "when", "where", "which", "who",
+    "why", "will", "with", "would", "you", "your"
+]
+
+# NOT: `[auth]` bölümü daima dosyanın EN SONUNDA kalmalıdır.
+[auth]
+secure_cookie = false
