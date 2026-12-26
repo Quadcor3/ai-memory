@@ -19,7 +19,21 @@ Bu klasör, `ai-memory`'yi Türkçe çalışma alanlarına ve arkadaşların bil
 
 ### Seçenek A — `Quadcor3/ai-memory` (`tr-optimizations`) ile Tam Türkçe
 
-Kaynak koddan derleme veya GitHub Actions release'i ile kurulduğunda tam Türkçe arayüz + `turkish_fold` aktif olur:
+Önce hazır Release binary'sini kurun (`ai-memory setup` servisi ve ajan kancalarını bağlar):
+
+**Windows (PowerShell — yönetici izni gerekmez):**
+```powershell
+irm https://github.com/Quadcor3/ai-memory/releases/latest/download/install.ps1 | iex
+ai-memory setup
+```
+
+**macOS / Linux:**
+```sh
+curl -fsSL https://github.com/Quadcor3/ai-memory/releases/latest/download/install.sh | sh
+ai-memory setup
+```
+
+Ardından Türkçe optimizasyon ön ayarını uygulayın:
 
 **Windows (PowerShell):**
 ```powershell

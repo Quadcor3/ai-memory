@@ -45,7 +45,7 @@ use crate::commands::install_hooks;
 use crate::config::Config;
 use crate::install_layout::{HOOKS_DIR_NAME, shipped_binary_name};
 
-const RELEASE_OWNER_REPO: &str = "akitaonrails/ai-memory";
+const RELEASE_OWNER_REPO: &str = "Quadcor3/ai-memory";
 const USER_AGENT: &str = concat!("ai-memory-cli/", env!("CARGO_PKG_VERSION"));
 /// Hard cap on any single upgrade HTTP body (release tarball, `.sha256`,
 /// or tag JSON). Current release archives are ~15–17 MiB; 128 MiB leaves
@@ -2634,7 +2634,7 @@ mod tests {
     #[test]
     fn release_base_url_prefers_config_override() {
         let mut config = Config::default();
-        assert!(release_base_url(&config).contains("github.com/akitaonrails/ai-memory/releases"));
+        assert!(release_base_url(&config).contains("github.com/Quadcor3/ai-memory/releases"));
         config.release_base_url = Some(" http://127.0.0.1:9/releases ".into());
         assert_eq!(release_base_url(&config), "http://127.0.0.1:9/releases");
     }
@@ -2675,7 +2675,7 @@ mod tests {
             ))
         };
         for (base, expected) in [
-            (default.as_str(), api("akitaonrails/ai-memory")),
+            (default.as_str(), api("Quadcor3/ai-memory")),
             (
                 "https://github.com/acme/ai-memory/releases",
                 api("acme/ai-memory"),
